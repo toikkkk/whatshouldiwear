@@ -1,26 +1,107 @@
 @import "tailwindcss";
 
+/* Token tema cuaca: diubah GSAP saat cuaca berganti (lihat docs/design-system.md). Default = kemarau. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --wx-bg: #b4501a;
+  --wx-deep: #7a3210;
+  --wx-soft: #ffd29e;
+  --paper: #f5f0e8;
+  --ink: #1d1a16;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-wx: var(--wx-bg);
+  --color-wx-deep: var(--wx-deep);
+  --color-wx-soft: var(--wx-soft);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display-face);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  overflow-x: clip; /* tidak boleh ada scroll horizontal (kartu & partikel melebar) */
+}
+
+html {
+  background: var(--wx-deep);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+/* Latar netral bertekstur (statis, murah): grain kertas + pola titik + gradasi warna tema lembut */
+.paper-bg {
+  background-color: var(--paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .1 0 0 0 0 .09 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 1px 1px, rgb(29 26 22 / 0.075) 1px, transparent 0),
+    radial-gradient(760px 520px at 0% 380px, color-mix(in srgb, var(--wx-bg) 13%, transparent), transparent 70%),
+    radial-gradient(820px 600px at 100% 1500px, color-mix(in srgb, var(--wx-soft) 45%, transparent), transparent 70%),
+    radial-gradient(760px 560px at 0% 2500px, color-mix(in srgb, var(--wx-bg) 10%, transparent), transparent 70%),
+    radial-gradient(900px 600px at 100% 3300px, color-mix(in srgb, var(--wx-soft) 40%, transparent), transparent 70%);
+  background-size: 160px 160px, 26px 26px, auto, auto, auto, auto;
+  background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+
+/* teks garis besar raksasa sebagai dekorasi di belakang judul section */
+.outline-word {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(29 26 22 / 0.09);
+}
+
+/* Komponen dasar design system */
+@layer components {
+  .chip {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-full border border-white/35 px-4 text-sm font-medium text-white transition-colors duration-200 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+  }
+  .chip[aria-pressed="true"] {
+    @apply border-white bg-white text-ink;
+  }
+  .btn-light {
+    @apply inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold tracking-[0.18em] uppercase;
+  }
+}
+
+/* disembunyikan sampai GSAP memunculkannya (Hero.tsx) → tidak ada kedip saat reload */
+.intro-card,
+.intro-nav,
+.intro-item,
+.intro-split {
+  visibility: hidden;
+}
+
+/* gumpalan warna melayang (hanya transform → murah) */
+@keyframes drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(60px, -40px, 0) scale(1.08); }
+}
+.drift { animation: drift 18s ease-in-out infinite; }
+.drift-b { animation-duration: 23s; animation-direction: reverse; }
+.drift-c { animation-duration: 27s; }
+
+/* pita teks berjalan */
+@keyframes marquee {
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.marquee { animation: marquee 32s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .drift,
+  .marquee {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
