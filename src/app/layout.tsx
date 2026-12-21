@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
+import PageCurtain from "@/components/PageCurtain";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ variable: "--font-display-face", subsets: ["latin"] });
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <style>{".intro-card,.intro-nav,.intro-item,.intro-split{visibility:visible}"}</style>
         </noscript>
         {children}
+        <PageCurtain />
       </body>
     </html>
   );

@@ -5,16 +5,10 @@ import Image from "next/image";
 import { useRef } from "react";
 import { OUTFITS } from "@/lib/outfits";
 import { EVENT_LABEL, EVENT_ORDER, GENDER_LABEL, THEMES, WEATHER_ORDER, type GenderKind, type WeatherKind } from "@/lib/weather";
+import Features from "./Features";
 import HowItWorks from "./HowItWorks";
 import SheetDecor from "./SheetDecor";
 import { Arrow, Mountain, Rain, Sun, WEATHER_ICON } from "./Icons";
-
-const FEATURES = [
-  { title: "Saran sesuai cuaca", body: "Kemarau, hujan, dan udara sejuk × tiga jenis acara, langsung dari data cuaca saat ini.", ready: true },
-  { title: "Alasan di tiap saran", body: "Setiap outfit menjelaskan bahan dan potongannya, bukan sekadar gambar.", ready: true },
-  { title: "Lemari digital", body: "Catat pakaianmu sendiri supaya saran hanya memakai baju yang kamu punya.", ready: false },
-  { title: "Pengingat malam", body: "Notifikasi prakiraan besok pagi supaya outfit siap sebelum tidur.", ready: false },
-];
 
 const WRAP = "reveal-group mx-auto max-w-[1400px] px-5 py-20 md:px-10 md:py-28";
 const H2 = "font-display text-[2.1rem] leading-[1.04] font-bold tracking-[-0.03em] sm:text-4xl md:text-6xl";
@@ -114,24 +108,7 @@ export default function Sections({ weather, gender, reduced, onPick }: { weather
         </div>
       </section>
 
-      <section id="fitur" className={`relative ${WRAP}`}>
-        <span aria-hidden className="outline-word pointer-events-none absolute top-6 right-0 hidden font-display text-[13rem] leading-none font-bold tracking-[-0.05em] select-none md:block">FITUR</span>
-        <p className="reveal eyebrow text-ink/55">Fitur</p>
-        <h2 className={`reveal mt-3 max-w-[20ch] ${H2}`}>Dibuat untuk pagi yang buru-buru.</h2>
-        <div className="mt-12 grid gap-3 sm:grid-cols-2 md:gap-4">
-          {FEATURES.map((f) => (
-            <div key={f.title} className={`reveal p-6 md:p-7 ${CARD}`}>
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-xl font-semibold">{f.title}</h3>
-                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${f.ready ? "bg-ink text-white" : "border border-ink/20 text-ink/60"}`}>
-                  {f.ready ? "Tersedia" : "Segera hadir"}
-                </span>
-              </div>
-              <p className="mt-3 text-[15px] leading-relaxed text-ink/65">{f.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      <Features reduced={reduced} />
 
       <section className="reveal-group relative px-2.5 pb-2.5 sm:px-4 sm:pb-4">
         <div className="reveal flex flex-col items-start justify-between gap-8 rounded-[28px] bg-ink px-7 py-14 text-white md:flex-row md:items-end md:px-14 md:py-20">

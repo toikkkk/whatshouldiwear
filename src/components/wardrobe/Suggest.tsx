@@ -3,6 +3,7 @@
 // Lemari belum lengkap → tampil outfit contoh dengan ajakan melengkapi lemari.
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
@@ -77,7 +78,11 @@ export default function Suggest({ name }: { name: string }) {
   const reason = pick ? pick.notes.join(" ") : personal ? "" : sample.reason;
   const swapKey = pick ? chosen.map((c) => c.id).join("+") + pick.notes.join() : `${gender}-${weather}-${event}`;
 
-  const [editing, setEditing] = useState(false);
+  // mode atur sendiri mengikuti URL (/saran/atur) supaya menu "Atur outfit" di navbar ikut aktif
+  const path = usePathname();
+  const router = useRouter();
+  const editing = path === "/saran/atur";
+  const setEditing = (on: boolean) => router.push(on ? "/saran/atur" : "/saran", { scroll: false });
   const [slotOpen, setSlotOpen] = useState<Slot | null>(null);
 
   // ---- animasi ----
@@ -98,10 +103,10 @@ export default function Suggest({ name }: { name: string }) {
   }, { scope: card, dependencies: [swapKey, reduced] });
 
   return (
-    <section className="mx-auto max-w-[1600px] px-3 pt-3 pb-6 md:px-6 md:pt-6">
+    <section className="px-2 pt-2 pb-6 md:p-3">
       <div
         ref={card}
-        className="relative flex flex-col overflow-hidden rounded-[28px] bg-wx text-white md:block md:h-[calc(100svh-48px)] md:min-h-[700px]"
+        className="relative flex flex-col overflow-hidden rounded-[28px] bg-wx text-white md:block md:h-[calc(100svh-24px)] md:min-h-[720px]"
         style={vars as React.CSSProperties}
       >
         <Backdrop weather={weather} tint={TINT_HERO} inGlOnDesktop />
@@ -111,7 +116,7 @@ export default function Suggest({ name }: { name: string }) {
         </div>
 
         {/* kiri: outfit & alasannya */}
-        <div className="relative z-10 order-2 -mt-4 px-5 md:order-none md:absolute md:top-1/2 md:left-12 md:mt-0 md:max-h-[calc(100%-190px)] md:w-[min(34vw,460px)] md:-translate-y-[44%] md:overflow-y-auto md:p-0 md:pr-2 [scrollbar-width:none]">
+        <div className="relative z-10 order-2 -mt-4 px-5 md:order-none md:absolute md:top-1/2 md:left-12 md:mt-0 md:max-h-[calc(100%-190px)] md:w-[min(36vw,540px)] md:-translate-y-[44%] md:overflow-y-auto md:p-0 md:pr-2 [scrollbar-width:none]">
           <p className="eyebrow text-white/75">Saran outfit · {theme.label} · {EVENT_LABEL[event]}</p>
           <h1 key={swapKey} ref={h1} className="mt-2 font-display text-[clamp(1.7rem,3.6vw,3.4rem)] leading-[1.02] font-bold tracking-[-0.03em]" aria-live="polite">{title}</h1>
           <p key={`r-${swapKey}`} className="s-in mt-4 max-w-[42ch] text-[15px] leading-relaxed text-white/88">{reason}</p>
@@ -125,16 +130,16 @@ export default function Suggest({ name }: { name: string }) {
                   <>
                     {c ? (
                       // eslint-disable-next-line @next/next/no-img-element -- URL R2 bertanda tangan, sudah kecil
-                      <img src={mine.urlOf(c.id)} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white/85 object-contain p-1" />
+                      <img src={mine.urlOf(c.id)} alt="" className="h-14 w-14 shrink-0 rounded-2xl bg-white/85 object-contain p-1.5" />
                     ) : (
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed border-white/50 text-lg" aria-hidden>+</span>
+                      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-dashed border-white/50 text-lg" aria-hidden>+</span>
                     )}
                     <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate text-sm font-semibold">
+                      <span className="block truncate text-[15px] font-semibold">
                         {c ? c.name : `Tambah ${SLOT_LABEL[slot].toLowerCase()}`}
                         {c && pick.outer && slot === "top" && <span className="ml-1.5 font-normal text-white/65">· dipakai di dalam</span>}
                       </span>
-                      <span className="block text-[12px] text-white/70">
+                      <span className="block text-[13px] text-white/70">
                         {c ? `${MATERIAL_LABEL[c.material as Material] ?? c.material}${c.warmth !== null ? ` · hangat ${c.warmth}/5` : ""}${c.waterproof ? " · tahan air" : ""}` : "Opsional"}
                       </span>
                     </span>
@@ -144,11 +149,11 @@ export default function Suggest({ name }: { name: string }) {
                 return (
                   <li key={`${swapKey}-${slot}`} className="s-in min-w-0 rounded-2xl bg-black/15 backdrop-blur">
                     {editing ? (
-                      <button type="button" onClick={() => setSlotOpen(open ? null : slot)} aria-expanded={open} className="flex w-full items-center gap-3 rounded-2xl p-2 pr-3 transition-colors hover:bg-white/10">
+                      <button type="button" onClick={() => setSlotOpen(open ? null : slot)} aria-expanded={open} className="flex w-full items-center gap-4 rounded-2xl p-2.5 pr-3 transition-colors hover:bg-white/10">
                         {body}
                       </button>
                     ) : (
-                      <div className="flex items-center gap-3 p-2 pr-4">{body}</div>
+                      <div className="flex items-center gap-4 p-2.5 pr-4">{body}</div>
                     )}
                     {open && (
                       <div className="px-2 pb-2">
@@ -192,7 +197,7 @@ export default function Suggest({ name }: { name: string }) {
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {pick && (
-              <button type="button" className="chip" aria-pressed={editing} onClick={() => { setEditing((e) => !e); setSlotOpen(null); }}>
+              <button type="button" className="chip" aria-pressed={editing} onClick={() => { setEditing(!editing); setSlotOpen(null); }}>
                 {editing ? "Selesai" : "Atur sendiri"}
               </button>
             )}
@@ -222,7 +227,7 @@ export default function Suggest({ name }: { name: string }) {
         </div>
 
         {/* kanan: cuaca & acara */}
-        <div className="relative z-10 order-3 mt-6 grid gap-6 px-5 pb-7 md:order-none md:mt-0 md:absolute md:top-1/2 md:right-12 md:w-[300px] md:-translate-y-1/2 md:p-0 md:text-right">
+        <div className="relative z-10 order-3 mt-6 grid gap-6 px-5 pb-7 md:order-none md:mt-0 md:absolute md:top-1/2 md:right-12 md:w-[340px] md:-translate-y-1/2 md:p-0 md:text-right">
           <div>
             <p className="font-display text-6xl leading-none font-semibold tracking-tight">
               {live ? `${live.temp}°` : <Icon className="inline h-14 w-14" />}
