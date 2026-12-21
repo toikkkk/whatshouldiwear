@@ -1,5 +1,6 @@
 // Susun outfit dari foto-foto baju user (latar transparan) menjadi satu foto + depth map untuk panggung 3D.
 // Hanya di browser. Proporsi & depth mengikuti scripts/process-outfits.py supaya terlihat sama dengan outfit contoh.
+import { removeIslands } from "./cutout";
 import type { StagePhoto } from "./stage-photo";
 
 export type Piece = { id: string; type: string; category: string };
@@ -32,7 +33,11 @@ function trim(img: HTMLImageElement) {
   c.height = h;
   const g = c.getContext("2d", { willReadFrequently: true })!;
   g.drawImage(img, 0, 0, w, h);
-  const a = g.getImageData(0, 0, w, h).data;
+  // sisa potongan foto lain (mis. ujung lengan baju di atas celana) dibuang sebelum dipangkas
+  const im = g.getImageData(0, 0, w, h);
+  removeIslands(im.data, w, h, 0.12);
+  g.putImageData(im, 0, 0);
+  const a = im.data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
@@ -64,6 +69,9 @@ export async function composeOutfit(parts: { upper: Piece; bottom: Piece; shoes:
   };
   const U = size(up, parts.upper);
   const B = size(bot, parts.bottom);
+  // bawahan tidak boleh lebih lebar dari atasan (pinggang lebih ramping; tidak menyembul di sisi jas panjang)
+  const maxB = U.w * (LONG_COAT.has(parts.upper.type) ? 0.78 : 0.92);
+  if (B.w > maxB) [B.w, B.h] = [maxB, (B.h * maxB) / B.w];
   const S = sh && parts.shoes ? size(sh, parts.shoes) : null;
 
   // atasan menutup pinggang celana; jas panjang menutup lebih banyak

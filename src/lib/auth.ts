@@ -10,6 +10,8 @@ function create() {
     database: drizzleAdapter(getDb(), { provider: "pg", schema }),
     emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: true },
     plugins: [nextCookies()],
+    // dev: `next dev` bisa jalan di port 3000 atau 3456; produksi hanya mempercayai BETTER_AUTH_URL
+    trustedOrigins: process.env.NODE_ENV === "development" ? ["http://localhost:3000", "http://localhost:3456"] : [],
   });
 }
 

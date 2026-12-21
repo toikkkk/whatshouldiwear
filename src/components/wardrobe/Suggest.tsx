@@ -3,10 +3,13 @@
 // Lemari belum lengkap → tampil outfit contoh dengan ajakan melengkapi lemari.
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { SplitText } from "gsap/SplitText";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { OUTFITS } from "@/lib/outfits";
 import { samplePhoto } from "@/lib/stage-photo";
-import { MATERIAL_LABEL, type Material } from "@/lib/wardrobe";
+import { MATERIAL_LABEL, type Material, type Slot } from "@/lib/wardrobe";
 import {
   classify, EVENT_LABEL, EVENT_ORDER, fetchWeather, GENDER_LABEL, GENDER_ORDER, THEMES, WEATHER_ORDER,
   type EventKind, type GenderKind, type LiveWeather, type WeatherKind,
@@ -16,6 +19,8 @@ import { Arrow, Pin, WEATHER_ICON } from "../Icons";
 import { useWardrobeOutfit } from "../useWardrobeOutfit";
 import AppHeader from "./AppHeader";
 
+gsap.registerPlugin(useGSAP, SplitText);
+
 const Stage = dynamic(() => import("../three/Stage"), { ssr: false, loading: () => null });
 
 const mq = (q: string) => (cb: () => void) => {
@@ -24,6 +29,9 @@ const mq = (q: string) => (cb: () => void) => {
   return () => m.removeEventListener("change", cb);
 };
 const WIDE = "(min-width: 768px)";
+const SLOTS: Slot[] = ["outer", "top", "bottom", "shoes"];
+const OPTIONAL: Slot[] = ["outer", "shoes"];
+const SLOT_LABEL: Record<Slot, string> = { outer: "Luaran", top: "Atasan", bottom: "Bawahan", shoes: "Alas kaki" };
 const REDUCE = "(prefers-reduced-motion: reduce)";
 
 export default function Suggest({ name }: { name: string }) {
@@ -56,33 +64,45 @@ export default function Suggest({ name }: { name: string }) {
     }
   }, []);
 
-  const mine = useWardrobeOutfit(true, weather, event);
+  const mine = useWardrobeOutfit(true, weather, event, live?.temp ?? null);
   const theme = THEMES[weather];
   const Icon = WEATHER_ICON[weather];
   const pick = mine.pick;
-  const personal = !!pick;
+  const personal = mine.hasPick;
   const sample = OUTFITS[gender][weather][event];
-  const photo = (personal ? mine.photo ?? mine.lastPhoto : null) ?? samplePhoto(`${gender}-${weather}-${event}`);
+  // lemari cukup → tunggu susunan pertama selesai (tanpa kedip ke outfit contoh)
+  const photo = personal ? mine.photo : samplePhoto(`${gender}-${weather}-${event}`);
   const chosen = pick ? ([pick.outer, pick.top, pick.bottom, pick.shoes].filter(Boolean) as NonNullable<typeof pick.top>[]) : [];
-  const warm = chosen.map((c) => c.warmth).filter((w): w is number => w !== null);
-  const avg = warm.length ? Math.round((warm.reduce((a, b) => a + b, 0) / warm.length) * 10) / 10 : null;
-  const offEvent = chosen.filter((c) => !c.formality.includes(event));
-  const waterproof = chosen.some((c) => c.waterproof);
+  const title = pick ? [pick.outer ?? pick.top, pick.bottom].filter(Boolean).map((c) => c!.name).join(" + ") : personal ? "Menyusun outfit…" : sample.name;
+  const reason = pick ? pick.notes.join(" ") : personal ? "" : sample.reason;
+  const swapKey = pick ? chosen.map((c) => c.id).join("+") + pick.notes.join() : `${gender}-${weather}-${event}`;
 
-  const title = personal ? [pick.outer ?? pick.top, pick.bottom].filter(Boolean).map((c) => c!.name).join(" + ") : sample.name;
-  const reason = personal
-    ? [
-        avg !== null && `Rata-rata hangat ${avg}/5, pas untuk cuaca ${theme.label.toLowerCase()}.`,
-        weather === "hujan" && (waterproof ? "Ada yang tahan air untuk jalan basah." : "Belum ada baju tahan air di lemarimu, bawa payung ya."),
-        offEvent.length ? `Belum ada ${offEvent.map((c) => c.name.toLowerCase()).join(", ")} yang berlabel ${EVENT_LABEL[event].toLowerCase()}, jadi dipilih yang paling dekat.` : `Semua cocok untuk acara ${EVENT_LABEL[event].toLowerCase()}.`,
-      ].filter(Boolean).join(" ")
-    : sample.reason;
+  const [editing, setEditing] = useState(false);
+  const [slotOpen, setSlotOpen] = useState<Slot | null>(null);
+
+  // ---- animasi ----
+  const card = useRef<HTMLDivElement>(null);
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const [vars] = useState(() => ({ "--wx-bg": THEMES.kemarau.bg, "--wx-deep": THEMES.kemarau.deep, "--wx-soft": THEMES.kemarau.soft }));
+  // warna tema mengalir pelan saat cuaca berganti (variabel CSS ditween, semua komponen ikut)
+  useGSAP(() => {
+    gsap.to(card.current, { "--wx-bg": theme.bg, "--wx-deep": theme.deep, "--wx-soft": theme.soft, duration: reduced ? 0 : 1.1, ease: "power2.inOut" });
+  }, { dependencies: [weather, reduced] });
+  // outfit berganti: judul naik per kata, alasan & daftar baju masuk berurutan
+  useGSAP(() => {
+    if (reduced || !h1.current) return;
+    const split = SplitText.create(h1.current, { type: "lines,words", mask: "lines" });
+    gsap.from(split.words, { yPercent: 110, duration: 0.8, ease: "expo.out", stagger: 0.04 });
+    gsap.fromTo(".s-in", { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out", stagger: 0.06, delay: 0.1, overwrite: true });
+    return () => split.revert();
+  }, { scope: card, dependencies: [swapKey, reduced] });
 
   return (
     <section className="mx-auto max-w-[1600px] px-3 pt-3 pb-6 md:px-6 md:pt-6">
       <div
+        ref={card}
         className="relative flex flex-col overflow-hidden rounded-[28px] bg-wx text-white md:block md:h-[calc(100svh-48px)] md:min-h-[700px]"
-        style={{ "--wx-bg": theme.bg, "--wx-deep": theme.deep, "--wx-soft": theme.soft } as React.CSSProperties}
+        style={vars as React.CSSProperties}
       >
         <Backdrop weather={weather} tint={TINT_HERO} inGlOnDesktop />
 
@@ -91,36 +111,99 @@ export default function Suggest({ name }: { name: string }) {
         </div>
 
         {/* kiri: outfit & alasannya */}
-        <div className="relative z-10 order-2 -mt-4 px-5 md:order-none md:absolute md:top-1/2 md:left-12 md:mt-0 md:w-[min(32vw,440px)] md:-translate-y-1/2 md:p-0">
+        <div className="relative z-10 order-2 -mt-4 px-5 md:order-none md:absolute md:top-1/2 md:left-12 md:mt-0 md:max-h-[calc(100%-190px)] md:w-[min(34vw,460px)] md:-translate-y-[44%] md:overflow-y-auto md:p-0 md:pr-2 [scrollbar-width:none]">
           <p className="eyebrow text-white/75">Saran outfit · {theme.label} · {EVENT_LABEL[event]}</p>
-          <h1 className="mt-2 font-display text-[clamp(1.7rem,3.6vw,3.4rem)] leading-[1.02] font-bold tracking-[-0.03em]" aria-live="polite">{title}</h1>
-          <p className="mt-4 max-w-[42ch] text-[15px] leading-relaxed text-white/88">{reason}</p>
+          <h1 key={swapKey} ref={h1} className="mt-2 font-display text-[clamp(1.7rem,3.6vw,3.4rem)] leading-[1.02] font-bold tracking-[-0.03em]" aria-live="polite">{title}</h1>
+          <p key={`r-${swapKey}`} className="s-in mt-4 max-w-[42ch] text-[15px] leading-relaxed text-white/88">{reason}</p>
 
-          {personal && (
+          {pick && (
             <ul className="mt-6 grid gap-2" aria-label="Baju dalam outfit">
-              {chosen.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 rounded-2xl bg-black/15 p-2 pr-4 backdrop-blur">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- URL R2 bertanda tangan, sudah kecil */}
-                  <img src={mine.urlOf(c.id)} alt="" className="h-11 w-11 rounded-xl bg-white/85 object-contain p-1" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{c.name}</span>
-                    <span className="block text-[12px] text-white/70">
-                      {MATERIAL_LABEL[c.material as Material] ?? c.material}
-                      {c.warmth !== null ? ` · hangat ${c.warmth}/5` : ""}
-                      {c.waterproof ? " · tahan air" : ""}
+              {SLOTS.filter((slot) => pick[slot] || (editing && OPTIONAL.includes(slot) && mine.options(slot).length > 0)).map((slot) => {
+                const c = pick[slot];
+                const open = editing && slotOpen === slot;
+                const body = (
+                  <>
+                    {c ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- URL R2 bertanda tangan, sudah kecil
+                      <img src={mine.urlOf(c.id)} alt="" className="h-11 w-11 shrink-0 rounded-xl bg-white/85 object-contain p-1" />
+                    ) : (
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dashed border-white/50 text-lg" aria-hidden>+</span>
+                    )}
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-sm font-semibold">
+                        {c ? c.name : `Tambah ${SLOT_LABEL[slot].toLowerCase()}`}
+                        {c && pick.outer && slot === "top" && <span className="ml-1.5 font-normal text-white/65">· dipakai di dalam</span>}
+                      </span>
+                      <span className="block text-[12px] text-white/70">
+                        {c ? `${MATERIAL_LABEL[c.material as Material] ?? c.material}${c.warmth !== null ? ` · hangat ${c.warmth}/5` : ""}${c.waterproof ? " · tahan air" : ""}` : "Opsional"}
+                      </span>
                     </span>
-                  </span>
-                </li>
-              ))}
+                    {editing && <span className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-[12px] font-semibold">{open ? "Tutup" : "Ganti"}</span>}
+                  </>
+                );
+                return (
+                  <li key={`${swapKey}-${slot}`} className="s-in min-w-0 rounded-2xl bg-black/15 backdrop-blur">
+                    {editing ? (
+                      <button type="button" onClick={() => setSlotOpen(open ? null : slot)} aria-expanded={open} className="flex w-full items-center gap-3 rounded-2xl p-2 pr-3 transition-colors hover:bg-white/10">
+                        {body}
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-3 p-2 pr-4">{body}</div>
+                    )}
+                    {open && (
+                      <div className="px-2 pb-2">
+                        <div className="flex gap-2 overflow-x-auto pb-1" role="listbox" aria-label={`Pilih ${SLOT_LABEL[slot].toLowerCase()}`}>
+                          {OPTIONAL.includes(slot) && (
+                            <button type="button" role="option" aria-selected={!c} onClick={() => { mine.choose(slot, null); setSlotOpen(null); }} className={`grid w-[84px] shrink-0 place-items-center rounded-xl border border-dashed p-1.5 text-center text-[11px] ${!c ? "border-white bg-white/20" : "border-white/40 hover:bg-white/10"}`}>
+                              Tanpa {SLOT_LABEL[slot].toLowerCase()}
+                            </button>
+                          )}
+                          {mine.options(slot).map(({ item, ok }) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="option"
+                              aria-selected={item.id === c?.id}
+                              onClick={() => { mine.choose(slot, item.id); setSlotOpen(null); }}
+                              className={`relative w-[84px] shrink-0 rounded-xl bg-white/90 p-1.5 text-left text-ink transition-transform hover:-translate-y-0.5 ${item.id === c?.id ? "ring-2 ring-white" : ""}`}
+                              title={ok ? "Cocok dengan cuaca & acara" : "Kurang cocok dengan cuaca atau acara"}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail lemari */}
+                              <img src={mine.urlOf(item.id)} alt="" className="h-16 w-full object-contain" />
+                              <span className="mt-1 block truncate text-[11px] font-medium">{item.name}</span>
+                              <span className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-400"}`} aria-label={ok ? "cocok" : "kurang cocok"} />
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-1 text-[11px] text-white/65"><span className="text-emerald-300">●</span> cocok untuk cuaca & acara ini <span className="ml-2 text-amber-300">●</span> kurang cocok</p>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {pick && pick.warnings.length > 0 && (
+            <ul key={`w-${swapKey}`} className="s-in mt-3 grid gap-1 rounded-2xl bg-[#f2c230]/15 px-4 py-3 text-[13px] text-[#ffe9a8]" aria-label="Catatan">
+              {pick.warnings.map((w) => <li key={w}>⚠ {w}</li>)}
             </ul>
           )}
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            {personal && pick.variants > 1 && (
+            {pick && (
+              <button type="button" className="chip" aria-pressed={editing} onClick={() => { setEditing((e) => !e); setSlotOpen(null); }}>
+                {editing ? "Selesai" : "Atur sendiri"}
+              </button>
+            )}
+            {pick && mine.custom && (
+              <button type="button" className="chip" onClick={() => { mine.reset(); setSlotOpen(null); }}>Kembali ke saran</button>
+            )}
+            {pick && !editing && pick.variants > 1 && (
               <>
                 <button type="button" className="chip h-10 w-10 px-0" onClick={() => mine.step(-1)} aria-label="Kombinasi sebelumnya"><Arrow dir="left" className="h-4 w-4" /></button>
                 <button type="button" className="chip h-10 w-10 px-0" onClick={() => mine.step(1)} aria-label="Kombinasi berikutnya"><Arrow className="h-4 w-4" /></button>
-                <span className="ml-1 text-xs text-white/70">Kombinasi lain dari lemarimu</span>
+                <span className="ml-1 hidden text-xs text-white/70 sm:inline">Kombinasi lain</span>
               </>
             )}
             {!personal && mine.loaded && (
@@ -135,7 +218,7 @@ export default function Suggest({ name }: { name: string }) {
 
         {/* tengah: panggung 3D */}
         <div className="relative z-0 order-1 h-[60svh] min-h-[420px] md:order-none md:absolute md:inset-0 md:h-auto">
-          <Stage photo={photo} weather={weather} reduced={reduced} active opaque={wide} key={wide ? "gl-bg" : "dom-bg"} />
+          {photo && <Stage photo={photo} weather={weather} reduced={reduced} active opaque={wide} key={wide ? "gl-bg" : "dom-bg"} />}
         </div>
 
         {/* kanan: cuaca & acara */}
