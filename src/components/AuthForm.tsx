@@ -49,7 +49,7 @@ export default function AuthForm() {
   const router = useRouter();
   // hanya path internal, supaya ?next= tidak bisa dipakai mengalihkan ke situs lain
   const nextParam = useSearchParams().get("next");
-  const next = nextParam && /^\/(?!\/)/.test(nextParam) ? nextParam : "/lemari";
+  const next = nextParam && /^\/(?!\/)/.test(nextParam) ? nextParam : "/saran";
 
   // pembuka + interaksi kursor (kartu miring, kilau, bentuk latar berparalaks)
   useGSAP(() => {
@@ -161,19 +161,20 @@ export default function AuthForm() {
     setDone(true);
     if (!reduce()) gsap.fromTo(btn.current, { scale: 0.94 }, { scale: 1, duration: 0.6, ease: "elastic.out(1,0.5)" });
     setTimeout(() => {
-      router.push(next);
+      // replace: halaman login tidak tersisa di riwayat, jadi "kembali" tidak membuka form login lagi
+      router.replace(next);
       router.refresh();
     }, reduce() ? 0 : 450);
   };
 
   const input =
-    "h-14 w-full rounded-2xl border border-ink/12 bg-[#faf9f7] px-5 text-base outline-none transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-ink/35 focus:border-ink/70 focus:bg-white focus:shadow-[0_0_0_4px_rgba(29,26,22,0.07)] aria-[invalid=true]:border-red-600";
+    "h-12 w-full rounded-xl border border-ink/12 bg-[#faf9f7] px-4 text-[15px] outline-none transition-[border-color,box-shadow,background-color] duration-300 placeholder:text-ink/35 focus:border-ink/70 focus:bg-white focus:shadow-[0_0_0_4px_rgba(29,26,22,0.07)] aria-[invalid=true]:border-red-600";
   const err = (id: string, msg?: string) => msg && <p id={id} className="mt-2 text-[13px] text-red-700">{msg}</p>;
-  const label = "mb-2 block text-sm font-medium text-ink/75";
+  const label = "mb-1.5 block text-[13px] font-medium text-ink/75";
   const copy = COPY[mode];
 
   return (
-    <main ref={root} className="paper-bg relative grid min-h-svh place-items-center overflow-hidden px-4 py-20 text-ink">
+    <main ref={root} className="paper-bg relative grid min-h-svh place-items-center overflow-hidden px-4 py-16 text-ink">
       {/* bentuk warna musim di latar: melayang pelan & berparalaks mengikuti kursor */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="auth-blob absolute -top-24 -left-24 h-[420px] w-[420px] rounded-full bg-[#B4501A]/25 blur-3xl" />
@@ -186,10 +187,10 @@ export default function AuthForm() {
         <span className="hidden sm:inline">WhatShouldIWear</span>
       </Link>
 
-      <div className="w-full max-w-[600px] [perspective:1200px]">
+      <div className="w-full max-w-[480px] [perspective:1200px]">
         <div
           ref={card}
-          className="relative overflow-hidden rounded-[36px] bg-white px-7 py-12 shadow-[0_50px_100px_-50px_rgba(29,26,22,0.55)] [transform-style:preserve-3d] sm:px-14 sm:py-16"
+          className="relative overflow-hidden rounded-[30px] bg-white px-6 py-9 shadow-[0_50px_100px_-50px_rgba(29,26,22,0.55)] [transform-style:preserve-3d] sm:px-10 sm:py-11"
         >
           {/* kilau lembut mengikuti kursor */}
           <div
@@ -212,19 +213,19 @@ export default function AuthForm() {
                   role="tab"
                   aria-selected={mode === m}
                   onClick={() => switchMode(m)}
-                  className={`relative z-10 rounded-full px-7 py-2.5 transition-colors duration-300 ${mode === m ? "text-white" : "text-ink/60 hover:text-ink"}`}
+                  className={`relative z-10 rounded-full px-6 py-2 transition-colors duration-300 ${mode === m ? "text-white" : "text-ink/60 hover:text-ink"}`}
                 >
                   {m === "masuk" ? "Masuk" : "Daftar"}
                 </button>
               ))}
             </div>
 
-            <h1 key={mode} ref={title} className="auth-item mt-9 font-display text-[2.4rem] leading-[1.04] font-bold tracking-[-0.035em] sm:text-[3.2rem]">
+            <h1 key={mode} ref={title} className="auth-item mt-7 font-display text-[2rem] leading-[1.05] font-bold tracking-[-0.035em] sm:text-[2.5rem]">
               {copy.title}
             </h1>
-            <p key={`s-${mode}`} className="auth-item auth-sub mt-3 text-base text-ink/60 sm:text-[17px]">{copy.sub}</p>
+            <p key={`s-${mode}`} className="auth-item auth-sub mt-2 text-[15px] text-ink/60">{copy.sub}</p>
 
-            <form className="mt-10 grid gap-5" onSubmit={submit} noValidate>
+            <form className="mt-7 grid gap-4" onSubmit={submit} noValidate>
               {mode === "daftar" && (
                 <div className="auth-extra overflow-hidden" data-field="name">
                   <label htmlFor="name" className={label}>Nama</label>
@@ -252,9 +253,9 @@ export default function AuthForm() {
                     onChange={set("password")}
                     aria-invalid={!!errors.password}
                     aria-describedby={errors.password ? "pw-err" : undefined}
-                    className={`${input} pr-28`}
+                    className={`${input} pr-24`}
                   />
-                  <button type="button" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw} className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-xl px-3.5 py-2 text-[13px] font-semibold text-ink/60 hover:bg-[#f1efec] hover:text-ink">
+                  <button type="button" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-3 py-1.5 text-xs font-semibold text-ink/60 hover:bg-[#f1efec] hover:text-ink">
                     {showPw ? "Sembunyikan" : "Lihat"}
                   </button>
                 </div>
@@ -263,7 +264,7 @@ export default function AuthForm() {
 
               {mode === "daftar" && (
                 <div className="auth-extra overflow-hidden" data-field="agree">
-                  <label className="flex items-start gap-3 text-sm text-ink/65">
+                  <label className="flex items-start gap-2.5 text-[13px] text-ink/65">
                     <input
                       type="checkbox"
                       checked={form.agree}
@@ -272,7 +273,7 @@ export default function AuthForm() {
                         setErrors((er) => ({ ...er, agree: undefined }));
                       }}
                       aria-invalid={!!errors.agree}
-                      className="mt-0.5 h-5 w-5 accent-[#1d1a16]"
+                      className="mt-0.5 h-4 w-4 accent-[#1d1a16]"
                     />
                     <span>Saya setuju dengan syarat & kebijakan privasi WhatShouldIWear.</span>
                   </label>
@@ -290,14 +291,14 @@ export default function AuthForm() {
                 disabled={busy}
                 onPointerMove={magnet}
                 onPointerLeave={unmagnet}
-                className={`auth-item mt-3 flex h-14 w-full items-center justify-center gap-2 rounded-full text-base font-semibold text-white transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait ${done ? "bg-[#3f7a3a]" : "bg-ink"}`}
+                className={`auth-item mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold text-white transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait ${done ? "bg-[#3f7a3a]" : "bg-ink"}`}
               >
                 {done ? "✓ Berhasil" : busy ? "Sebentar…" : copy.cta}
                 {!busy && !done && <span className="auth-arrow" aria-hidden>→</span>}
               </button>
             </form>
 
-            <p className="auth-item mt-9 text-center text-sm text-ink/55">
+            <p className="auth-item mt-7 text-center text-[13px] text-ink/55">
               {mode === "masuk" ? "Belum punya akun? " : "Sudah punya akun? "}
               <button type="button" onClick={() => switchMode(mode === "masuk" ? "daftar" : "masuk")} className="font-semibold text-ink underline underline-offset-4">
                 {mode === "masuk" ? "Daftar gratis" : "Masuk"}
