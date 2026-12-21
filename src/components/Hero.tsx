@@ -10,6 +10,7 @@ import { samplePhoto } from "@/lib/stage-photo";
 import { EVENT_LABEL, EVENT_ORDER, GENDER_LABEL, GENDER_ORDER, THEMES, WEATHER_ORDER, type EventKind, type GenderKind, type WeatherKind } from "@/lib/weather";
 import { authClient } from "@/lib/auth-client";
 import Backdrop, { TINT_HERO } from "./Backdrop";
+import Logo from "./Logo";
 import AppNav from "./wardrobe/AppNav";
 import { Arrow, Pin, WEATHER_ICON } from "./Icons";
 import type { WeatherState } from "./Landing";
@@ -140,9 +141,8 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
         <Backdrop weather={weather} tint={TINT_HERO} className="backdrop" inGlOnDesktop />
 
         <header className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 md:px-10 md:pt-7">
-          <a href="#top" className="intro-nav flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[11px] font-extrabold text-wx">WSI</span>
-            <span className="hidden sm:inline">WhatShouldIWear</span>
+          <a href="#top" className="intro-nav flex items-center" aria-label="WhatShouldIWear, ke atas">
+            <Logo light className="h-12 w-12 md:h-14 md:w-14" />
           </a>
           {/* wadah selalu dirender: elemen intro yang muncul setelah animasi pembuka akan tetap tersembunyi */}
           <div className="intro-nav">

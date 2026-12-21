@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { OUTFITS } from "@/lib/outfits";
 import { EVENT_LABEL, EVENT_ORDER, THEMES, type GenderKind } from "@/lib/weather";
 import { Mountain, Pin, Rain, Sun } from "./Icons";
+import Logo from "./Logo";
 
 gsap.registerPlugin(TextPlugin);
 
@@ -181,8 +182,7 @@ export default function HowItWorks({ gender, reduced }: { gender: GenderKind; re
               <div className="relative flex h-full flex-col px-4 pt-12 pb-4">
                 <div className="flex items-center justify-between text-[13px] font-bold">
                   <span className="flex items-center gap-2">
-                    <span className="grid h-6 w-6 place-items-center rounded-md bg-white text-[8px] font-extrabold" style={{ color: theme.bg }}>WSI</span>
-                    WhatShouldIWear
+                    <Logo light className="h-8 w-8" />
                   </span>
                   <span className="text-[10px] font-medium text-white/70">07.12</span>
                 </div>

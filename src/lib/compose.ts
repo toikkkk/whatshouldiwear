@@ -47,7 +47,20 @@ function trim(img: HTMLImageElement) {
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-  if (x1 < 0) return { src: c as CanvasImageSource, sx: 0, sy: 0, sw: w, sh: h, topSpan: 1, bottomSpan: 1 };
+  // sorotan = 10% piksel paling terang; dipakai untuk menyamakan kecerahan & warna putih antar foto
+  const lum: number[] = [];
+  for (let i = 0; i < a.length; i += 16) if (a[i + 3] > 200) lum.push(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
+  const cut = lum.length ? lum.sort((p, q) => p - q)[Math.floor(lum.length * 0.9)] : 255;
+  let hr = 0, hg = 0, hb = 0, hn = 0;
+  for (let i = 0; i < a.length; i += 16)
+    if (a[i + 3] > 200 && 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2] >= cut) {
+      hr += a[i];
+      hg += a[i + 1];
+      hb += a[i + 2];
+      hn++;
+    }
+  const hi = hn ? { r: hr / hn, g: hg / hn, b: hb / hn, l: cut } : { r: 255, g: 255, b: 255, l: 255 };
+  if (x1 < 0) return { src: c, g, sx: 0, sy: 0, sw: w, sh: h, topSpan: 1, bottomSpan: 1, hi };
   // lebar bagian tak transparan di pita atas (pinggang celana) & pita bawah (ujung bawah atasan), relatif ke lebar potongan
   const span = (from: number, to: number) => {
     let lo = w, hi = -1;
@@ -60,7 +73,33 @@ function trim(img: HTMLImageElement) {
     return hi < 0 ? 1 : (hi - lo + 1) / (x1 - x0 + 1);
   };
   const band = Math.max(2, Math.round((y1 - y0) * 0.06));
-  return { src: c as CanvasImageSource, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1, topSpan: span(y0, y0 + band), bottomSpan: span(y1 - band, y1) };
+  return { src: c, g, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1, topSpan: span(y0, y0 + band), bottomSpan: span(y1 - band, y1), hi };
+}
+type Cut = ReturnType<typeof trim>;
+
+/**
+ * Samakan kecerahan ke target bersama; kalau sorotan fotonya hampir netral (kain putih/abu), warna putihnya
+ * ikut dinetralkan separuh. Opsional: pinggiran atas dibuat memudar (potongan rata di pinggang celana).
+ */
+function tone(t: Cut, targetL: number, featherTop: boolean) {
+  const { hi } = t;
+  const gain = Math.min(1.2, Math.max(0.85, targetL / Math.max(1, hi.l)));
+  const neutral = Math.max(hi.r, hi.g, hi.b) - Math.min(hi.r, hi.g, hi.b) < 45;
+  const f = [hi.r, hi.g, hi.b].map((c) => gain * (neutral ? 1 + 0.5 * (hi.l / Math.max(1, c) - 1) : 1));
+  const w = t.src.width, h = t.src.height;
+  const im = t.g.getImageData(0, 0, w, h);
+  const d = im.data;
+  const band = Math.max(2, Math.round(t.sh * 0.05));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (!d[i + 3]) continue;
+      d[i] = Math.min(255, d[i] * f[0]);
+      d[i + 1] = Math.min(255, d[i + 1] * f[1]);
+      d[i + 2] = Math.min(255, d[i + 2] * f[2]);
+      if (featherTop && y < t.sy + band) d[i + 3] *= Math.max(0, (y - t.sy) / band);
+    }
+  t.g.putImageData(im, 0, 0);
 }
 
 const toUrl = (c: HTMLCanvasElement) => new Promise<string>((res, rej) => c.toBlob((b) => (b ? res(URL.createObjectURL(b)) : rej(new Error("canvas kosong"))), "image/png"));
@@ -70,6 +109,12 @@ export async function composeOutfit(parts: { upper: Piece; bottom: Piece; shoes:
   const list = [parts.upper, parts.bottom, parts.shoes].filter(Boolean) as Piece[];
   const imgs = await Promise.all(list.map((p) => load(src(p.id)).then(trim)));
   const [up, bot, sh] = imgs;
+  // kecerahan bersama = median sorotan semua bagian (dibatasi supaya tidak terlalu terang/gelap)
+  const ls = imgs.map((t) => t.hi.l).sort((p, q) => p - q);
+  const targetL = Math.min(245, Math.max(200, ls[Math.floor(ls.length / 2)]));
+  tone(up, targetL, false);
+  tone(bot, targetL, true);
+  if (sh) tone(sh, targetL, false);
 
   // ukuran tiap bagian dari tinggi target, lebar ikut rasio foto (dibatasi supaya tidak melebar berlebihan)
   const size = (t: ReturnType<typeof trim>, p: Piece) => {
@@ -102,10 +147,30 @@ export async function composeOutfit(parts: { upper: Piece; bottom: Piece; shoes:
   map.width = W;
   map.height = H;
   const g = map.getContext("2d")!;
-  const draw = (t: ReturnType<typeof trim>, s: { w: number; h: number }, y: number) => g.drawImage(t.src, t.sx, t.sy, t.sw, t.sh, (W - s.w) / 2, pad + y, s.w, s.h);
-  if (S && sh) draw(sh, S, yS);
-  draw(bot, B, yB);
-  draw(up, U, 0);
+  const layer = () => {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    return [c, c.getContext("2d")!] as const;
+  };
+  const place = (ctx: CanvasRenderingContext2D, t: Cut, s: { w: number; h: number }, y: number) => ctx.drawImage(t.src, t.sx, t.sy, t.sw, t.sh, (W - s.w) / 2, pad + y, s.w, s.h);
+  if (S && sh) place(g, sh, S, yS);
+  // bawahan + bayangan atasan (source-atop: bayangan hanya tampak di atas kain bawahan)
+  const [lc, lg] = layer();
+  place(lg, bot, B, yB);
+  const [sc, sg0] = layer();
+  place(sg0, up, U, 0);
+  sg0.globalCompositeOperation = "source-in";
+  sg0.fillStyle = "rgb(40,28,18)";
+  sg0.fillRect(0, 0, W, H);
+  lg.globalCompositeOperation = "source-atop";
+  lg.globalAlpha = 0.38;
+  lg.filter = `blur(${Math.max(4, Math.round(0.012 * C))}px)`;
+  lg.drawImage(sc, 0, Math.round(0.014 * C));
+  lg.filter = "none";
+  lg.globalAlpha = 1;
+  g.drawImage(lc, 0, 0);
+  place(g, up, U, 0);
 
   // depth "bantal": siluet diburamkan → smoothstep → dikalikan siluet; sepatu hampir datar
   const k = 3;

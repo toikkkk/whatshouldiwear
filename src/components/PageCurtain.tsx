@@ -3,6 +3,7 @@
 import gsap from "gsap";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import Logo from "./Logo";
 
 export default function PageCurtain() {
   const path = usePathname();
@@ -24,7 +25,9 @@ export default function PageCurtain() {
 
   return (
     <div id="page-curtain" aria-hidden className="pointer-events-none fixed inset-0 z-[100] hidden place-items-center bg-ink">
-      <span className="curtain-mark grid h-16 w-16 place-items-center rounded-2xl bg-white font-display text-lg font-extrabold text-ink">WSI</span>
+      <span className="curtain-mark">
+        <Logo light className="h-24 w-24" />
+      </span>
     </div>
   );
 }

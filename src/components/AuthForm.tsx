@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import Logo from "./Logo";
 
 gsap.registerPlugin(useGSAP, SplitText);
 
@@ -182,9 +183,8 @@ export default function AuthForm() {
         <div className="auth-blob absolute -bottom-32 left-1/4 h-[380px] w-[380px] rounded-full bg-[#566B52]/22 blur-3xl" />
       </div>
 
-      <Link href="/" className="auth-item absolute top-5 left-5 flex items-center gap-2.5 font-display text-lg font-bold tracking-tight md:top-8 md:left-10">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink text-[11px] font-extrabold text-white">WSI</span>
-        <span className="hidden sm:inline">WhatShouldIWear</span>
+      <Link href="/" className="auth-item absolute top-4 left-4 flex items-center md:top-6 md:left-8" aria-label="WhatShouldIWear, beranda">
+        <Logo className="h-14 w-14 md:h-16 md:w-16" />
       </Link>
 
       <div className="w-full max-w-[480px] [perspective:1200px]">
