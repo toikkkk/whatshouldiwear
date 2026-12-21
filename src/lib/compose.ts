@@ -47,8 +47,20 @@ function trim(img: HTMLImageElement) {
         if (y < y0) y0 = y;
         if (y > y1) y1 = y;
       }
-  if (x1 < 0) return { src: c as CanvasImageSource, sx: 0, sy: 0, sw: w, sh: h };
-  return { src: c as CanvasImageSource, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1 };
+  if (x1 < 0) return { src: c as CanvasImageSource, sx: 0, sy: 0, sw: w, sh: h, topSpan: 1, bottomSpan: 1 };
+  // lebar bagian tak transparan di pita atas (pinggang celana) & pita bawah (ujung bawah atasan), relatif ke lebar potongan
+  const span = (from: number, to: number) => {
+    let lo = w, hi = -1;
+    for (let y = Math.max(y0, from); y <= Math.min(y1, to); y++)
+      for (let x = x0; x <= x1; x++)
+        if (a[(y * w + x) * 4 + 3] > 60) {
+          if (x < lo) lo = x;
+          if (x > hi) hi = x;
+        }
+    return hi < 0 ? 1 : (hi - lo + 1) / (x1 - x0 + 1);
+  };
+  const band = Math.max(2, Math.round((y1 - y0) * 0.06));
+  return { src: c as CanvasImageSource, sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1, topSpan: span(y0, y0 + band), bottomSpan: span(y1 - band, y1) };
 }
 
 const toUrl = (c: HTMLCanvasElement) => new Promise<string>((res, rej) => c.toBlob((b) => (b ? res(URL.createObjectURL(b)) : rej(new Error("canvas kosong"))), "image/png"));
@@ -72,6 +84,10 @@ export async function composeOutfit(parts: { upper: Piece; bottom: Piece; shoes:
   // bawahan tidak boleh lebih lebar dari atasan (pinggang lebih ramping; tidak menyembul di sisi jas panjang)
   const maxB = U.w * (LONG_COAT.has(parts.upper.type) ? 0.78 : 0.92);
   if (B.w > maxB) [B.w, B.h] = [maxB, (B.h * maxB) / B.w];
+  // pinggang bawahan harus tersembunyi di balik ujung bawah atasan (yang lebih sempit dari lebar lengan)
+  const hem = U.w * up.bottomSpan * 0.94;
+  const waist = B.w * bot.topSpan;
+  if (waist > hem) [B.w, B.h] = [(B.w * hem) / waist, (B.h * hem) / waist];
   const S = sh && parts.shoes ? size(sh, parts.shoes) : null;
 
   // atasan menutup pinggang celana; jas panjang menutup lebih banyak
@@ -133,5 +149,5 @@ export async function composeOutfit(parts: { upper: Piece; bottom: Piece; shoes:
   bg.putImageData(b, 0, 0);
 
   const [mapUrl, depthUrl] = await Promise.all([toUrl(map), toUrl(blur)]);
-  return { id: `lemari:${list.map((p) => p.id).join("+")}`, map: mapUrl, depth: depthUrl, aspect: W / H, height: FRAME_H * Math.min(1, total / C) };
+  return { id: `lemari:${list.map((p) => p.id).join("+")}`, map: mapUrl, depth: depthUrl, aspect: W / H, height: FRAME_H * Math.min(1, Math.sqrt(total / C)) }; // outfit pendek (celana pendek) tidak mengecil terlalu jauh
 }
