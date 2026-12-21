@@ -36,3 +36,9 @@ export function viewUrl(key: string) {
 export function deleteObject(key: string) {
   return r2().send(new DeleteObjectCommand({ Bucket: env("R2_BUCKET"), Key: key }));
 }
+
+/** Baca objek di server (untuk proxy same-origin; canvas di browser tidak bisa memakai gambar lintas-origin tanpa CORS). */
+export async function readObject(key: string) {
+  const res = await r2().send(new GetObjectCommand({ Bucket: env("R2_BUCKET"), Key: key }));
+  return { body: res.Body!.transformToWebStream(), type: res.ContentType ?? "application/octet-stream" };
+}

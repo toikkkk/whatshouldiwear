@@ -6,9 +6,11 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { OUTFITS } from "@/lib/outfits";
+import { samplePhoto } from "@/lib/stage-photo";
 import { EVENT_LABEL, EVENT_ORDER, GENDER_LABEL, GENDER_ORDER, THEMES, WEATHER_ORDER, type EventKind, type GenderKind, type WeatherKind } from "@/lib/weather";
 import { authClient } from "@/lib/auth-client";
 import Backdrop, { TINT_HERO } from "./Backdrop";
+import AppNav from "./wardrobe/AppNav";
 import { Arrow, Pin, WEATHER_ICON } from "./Icons";
 import type { WeatherState } from "./Landing";
 
@@ -47,7 +49,8 @@ const NAV = [
 
 export default function Hero({ weather, event, gender, onGender, ws, manual, reduced, active, onWeather, onEvent, onCity }: Props) {
   const root = useRef<HTMLElement>(null);
-  const signedIn = !!authClient.useSession().data;
+  const session = authClient.useSession().data;
+  const signedIn = !!session;
   // desktop: kanvas memenuhi hero → latar digambar di WebGL; HP: kanvas kecil di atas latar DOM
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
   const h1 = useRef<HTMLHeadingElement>(null);
@@ -105,66 +108,17 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
 
   const live = ws.live;
   const Icon = WEATHER_ICON[weather];
-
-  return (
-    <section id="top" ref={root} className="relative bg-wx-deep p-2.5 sm:p-4 md:h-svh md:min-h-[680px]">
-      <div className="intro-card stack-card relative flex flex-col overflow-hidden rounded-[28px] bg-wx text-white md:block md:h-full">
-        {/* latar foto bokeh per musim (di luar fokus); kelas "backdrop" dipakai parallax */}
-        <Backdrop weather={weather} tint={TINT_HERO} className="backdrop" inGlOnDesktop />
-
-        <header className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 md:px-10 md:pt-7">
-          <a href="#top" className="intro-nav flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[11px] font-extrabold text-wx">WSI</span>
-            <span className="hidden sm:inline">WhatShouldIWear</span>
-          </a>
-          <nav aria-label="Navigasi utama" className="intro-nav hidden rounded-full bg-black/15 p-1 backdrop-blur md:flex">
-            {NAV.map((n, i) => (
-              <a key={n.href} href={n.href} className={`rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${i === 0 ? "bg-white text-ink" : "text-white/85 hover:bg-white/15"}`}>
-                {n.label}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center gap-3">
-            {/* di HP teks cuaca hanya tampil setelah ada data, supaya header tidak sesak */}
-            <p className={`intro-nav items-center gap-1.5 text-[13px] text-white/85 ${live || ws.status === "loading" ? "flex" : "hidden sm:flex"}`} aria-live="polite">
-              <Pin className="h-4 w-4" />
-              {ws.status === "loading" ? "Memuat cuaca…" : live ? `${live.city} · ${live.temp}°C` : "Ketik kotamu untuk cuaca live"}
-            </p>
-            <Link href={signedIn ? "/lemari" : "/masuk"} className="intro-nav inline-flex h-9 items-center rounded-full bg-white px-4 text-[13px] font-semibold text-ink transition-transform hover:-translate-y-0.5">
-              {signedIn ? "Lemari" : "Masuk"}
-            </Link>
-          </div>
-        </header>
-
-        {/* kiri: judul + input kota */}
-        <div className="relative z-10 px-5 pt-6 md:absolute md:left-10 md:top-1/2 md:w-[min(36vw,500px)] md:-translate-y-1/2 md:p-0">
-          <div className="intro-item mb-6 hidden items-center gap-2 md:flex">
-            <button type="button" className="chip h-9 w-9 px-0" onClick={() => step(-1)} aria-label="Outfit sebelumnya">
-              <Arrow dir="left" className="h-4 w-4" />
-            </button>
-            <button type="button" className="chip h-9 w-9 px-0" onClick={() => step(1)} aria-label="Outfit berikutnya">
-              <Arrow className="h-4 w-4" />
-            </button>
-            <span className="ml-2 text-xs text-white/70">Ganti outfit · geser foto untuk memiringkan</span>
-          </div>
-          <h1 key={weather} ref={h1} className="intro-split font-display text-[clamp(2.15rem,5.2vw,4.6rem)] leading-[0.98] font-bold tracking-[-0.03em]">
-            {theme.headline[0]}
-            <br />
-            {theme.headline[1]}
-          </h1>
-          <p className="intro-item mt-5 hidden max-w-[36ch] text-[15px] leading-relaxed text-white/88 md:block">
-            Ketik kotamu, pilih acaramu. Kami cek cuaca saat ini dan menyusun outfit dari pakaian yang cocok, lengkap dengan alasannya.
-          </p>
-          <form
+  const cityForm = (id: string) => (
+    <form
             className="intro-item mt-5 flex max-w-[420px] md:mt-7 items-center gap-2 rounded-full bg-black/18 p-1.5 pl-5 backdrop-blur focus-within:ring-2 focus-within:ring-white/70"
             onSubmit={(e) => {
               e.preventDefault();
               onCity(city);
             }}
           >
-            <label htmlFor="city" className="sr-only">Nama kota</label>
+            <label htmlFor={id} className="sr-only">Nama kota</label>
             <input
-              id="city"
+              id={id}
               value={city}
               onChange={(e) => setCity(e.target.value)}
               placeholder="Ketik kota, mis. Malang"
@@ -177,6 +131,71 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
               <Arrow className="h-4 w-4" />
             </button>
           </form>
+  );
+
+  return (
+    <section id="top" ref={root} className="relative bg-wx-deep p-2.5 sm:p-4 md:h-svh md:min-h-[680px]">
+      <div className="intro-card stack-card relative flex flex-col overflow-hidden rounded-[28px] bg-wx text-white md:block md:h-full">
+        {/* latar foto bokeh per musim (di luar fokus); kelas "backdrop" dipakai parallax */}
+        <Backdrop weather={weather} tint={TINT_HERO} className="backdrop" inGlOnDesktop />
+
+        <header className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 md:px-10 md:pt-7">
+          <a href="#top" className="intro-nav flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-white text-[11px] font-extrabold text-wx">WSI</span>
+            <span className="hidden sm:inline">WhatShouldIWear</span>
+          </a>
+          {/* wadah selalu dirender: elemen intro yang muncul setelah animasi pembuka akan tetap tersembunyi */}
+          <div className="intro-nav">
+          {signedIn ? (
+            <AppNav />
+          ) : (
+          <nav aria-label="Navigasi utama" className="intro-nav hidden rounded-full bg-black/15 p-1 backdrop-blur md:flex">
+            {NAV.map((n, i) => (
+              <a key={n.href} href={n.href} className={`rounded-full px-4 py-2 text-[13px] font-medium transition-colors ${i === 0 ? "bg-white text-ink" : "text-white/85 hover:bg-white/15"}`}>
+                {n.label}
+              </a>
+            ))}
+          </nav>
+          )}
+          </div>
+          <div className="flex items-center gap-3">
+            {/* di HP teks cuaca hanya tampil setelah ada data, supaya header tidak sesak */}
+            <p className={`intro-nav items-center gap-1.5 text-[13px] text-white/85 ${live || ws.status === "loading" ? "flex" : "hidden sm:flex"}`} aria-live="polite">
+              <Pin className="h-4 w-4" />
+              {ws.status === "loading" ? "Memuat cuaca…" : live ? `${live.city} · ${live.temp}°C` : "Ketik kotamu untuk cuaca live"}
+            </p>
+            <div className="intro-nav">
+            {signedIn ? (
+              <span className="hidden text-[13px] text-white/85 sm:inline">Hai, {session.user.name.split(" ")[0]}</span>
+            ) : (
+              <Link href="/masuk" className="inline-flex h-9 items-center rounded-full bg-white px-4 text-[13px] font-semibold text-ink transition-transform hover:-translate-y-0.5">
+                Masuk
+              </Link>
+            )}
+            </div>
+          </div>
+        </header>
+
+        {/* kiri: judul + input kota */}
+        <div className="relative z-10 px-5 pt-4 md:absolute md:left-10 md:top-1/2 md:w-[min(36vw,500px)] md:-translate-y-1/2 md:p-0">
+          <div className="intro-item mb-6 hidden items-center gap-2 md:flex">
+            <button type="button" className="chip h-9 w-9 px-0" onClick={() => step(-1)} aria-label="Outfit sebelumnya">
+              <Arrow dir="left" className="h-4 w-4" />
+            </button>
+            <button type="button" className="chip h-9 w-9 px-0" onClick={() => step(1)} aria-label="Outfit berikutnya">
+              <Arrow className="h-4 w-4" />
+            </button>
+            <span className="ml-2 text-xs text-white/70">Ganti outfit · geser foto untuk memiringkan</span>
+          </div>
+          <h1 key={weather} ref={h1} className="intro-split font-display text-[clamp(1.75rem,5.2vw,4.6rem)] leading-[0.98] font-bold tracking-[-0.03em]">
+            {theme.headline[0]}
+            <br />
+            {theme.headline[1]}
+          </h1>
+          <p className="intro-item mt-5 hidden max-w-[36ch] text-[15px] leading-relaxed text-white/88 md:block">
+            Ketik kotamu, pilih acaramu. Kami cek cuaca saat ini dan menyusun outfit dari pakaian yang cocok, lengkap dengan alasannya.
+          </p>
+          <div className="hidden md:block">{cityForm("city")}</div>
           {ws.status === "error" && (
             <p role="alert" className="mt-3 max-w-[420px] rounded-2xl bg-black/25 px-4 py-2.5 text-sm">
               {ws.error} Kamu tetap bisa pilih cuaca secara manual.
@@ -185,12 +204,12 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
         </div>
 
         {/* tengah: model 3D */}
-        <div className="relative z-0 h-[46svh] min-h-[340px] md:absolute md:inset-0 md:h-auto">
-          <Stage id={`${gender}-${weather}-${event}`} weather={weather} reduced={reduced} active={active} opaque={wide} key={wide ? "gl-bg" : "dom-bg"} />
+        <div className="relative z-0 -mt-2 h-[60svh] min-h-[420px] md:absolute md:inset-0 md:mt-0 md:h-auto">
+          <Stage photo={samplePhoto(`${gender}-${weather}-${event}`)} weather={weather} reduced={reduced} active={active} opaque={wide} key={wide ? "gl-bg" : "dom-bg"} />
         </div>
 
         {/* kanan: suhu, cuaca, acara */}
-        <div className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 px-5 md:absolute md:right-10 md:top-1/2 md:block md:w-[250px] md:-translate-y-1/2 md:p-0 md:text-right">
+        <div className="relative z-10 order-4 -mx-0 flex flex-nowrap items-center gap-x-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:order-none [&>fieldset]:shrink-0 md:absolute md:right-10 md:top-1/2 md:block md:w-[250px] md:-translate-y-1/2 md:p-0 md:text-right">
           <div className="intro-item hidden md:block">
             <p className="font-display text-6xl leading-none font-semibold tracking-tight">
               {live && !manual ? `${live.temp}°` : <Icon className="inline h-14 w-14" />}
@@ -227,7 +246,7 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
 
           <fieldset className="intro-item md:mt-6">
             <legend className="eyebrow sr-only mb-3 text-white/75 md:not-sr-only md:ml-auto">Mau ke mana?</legend>
-            <div className="flex flex-wrap gap-2 md:justify-end">
+            <div className="flex gap-2 md:flex-wrap md:justify-end">
               {EVENT_ORDER.map((e) => (
                 <button key={e} type="button" className="chip" aria-pressed={e === event} onClick={() => onEvent(e)}>
                   {EVENT_LABEL[e]}
@@ -237,8 +256,10 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
           </fieldset>
         </div>
 
+        <div className="relative z-10 order-5 px-5 pt-1 pb-6 md:hidden">{cityForm("city-m")}</div>
+
         {/* bawah: item, nama outfit + alasan, outfit berikutnya */}
-        <div className="relative z-10 grid gap-6 px-5 pt-5 pb-6 md:absolute md:inset-x-10 md:bottom-7 md:grid-cols-[1fr_minmax(0,1.3fr)_1fr] md:items-end md:p-0">
+        <div className="relative z-10 order-3 -mt-6 grid gap-6 px-5 pb-5 md:order-none md:mt-0 md:absolute md:inset-x-10 md:bottom-7 md:grid-cols-[1fr_minmax(0,1.3fr)_1fr] md:items-end md:p-0">
           <ul className="intro-item hidden flex-wrap gap-1.5 md:flex" aria-label="Item dalam outfit">
             {outfit.pieces.map((p) => (
               <li key={p} className="swap-in rounded-full bg-black/15 px-3 py-1 text-xs text-white/90">{p}</li>
@@ -246,7 +267,11 @@ export default function Hero({ weather, event, gender, onGender, ws, manual, red
           </ul>
           <div className="intro-item text-center" aria-live="polite">
             <p className="swap-in eyebrow text-white/70">{theme.label} · {EVENT_LABEL[event]}</p>
-            <p className="swap-in mt-1 font-display text-2xl font-semibold tracking-tight">{outfit.name}</p>
+            <div className="mt-1 flex items-center justify-center gap-3">
+              <button type="button" className="chip h-9 w-9 shrink-0 px-0 md:hidden" onClick={() => step(-1)} aria-label="Outfit sebelumnya"><Arrow dir="left" className="h-4 w-4" /></button>
+              <p className="swap-in font-display text-2xl font-semibold tracking-tight">{outfit.name}</p>
+              <button type="button" className="chip h-9 w-9 shrink-0 px-0 md:hidden" onClick={() => step(1)} aria-label="Outfit berikutnya"><Arrow className="h-4 w-4" /></button>
+            </div>
             <p className="swap-in mx-auto mt-1.5 max-w-[46ch] text-[13px] leading-snug text-white/85">{outfit.reason}</p>
           </div>
           <button

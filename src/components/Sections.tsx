@@ -16,7 +16,7 @@ const FEATURES = [
   { title: "Pengingat malam", body: "Notifikasi prakiraan besok pagi supaya outfit siap sebelum tidur.", ready: false },
 ];
 
-const WRAP = "reveal-group mx-auto max-w-6xl px-5 py-20 md:px-10 md:py-28";
+const WRAP = "reveal-group mx-auto max-w-[1400px] px-5 py-20 md:px-10 md:py-28";
 const H2 = "font-display text-[2.1rem] leading-[1.04] font-bold tracking-[-0.03em] sm:text-4xl md:text-6xl";
 const CARD = "rounded-3xl border border-ink/8 bg-white";
 

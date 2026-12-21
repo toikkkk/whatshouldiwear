@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
-const B = "http://localhost:3456";
+const B = process.env.E2E_URL ?? "http://localhost:3456";
 let cookie = "";
 const ok = (c, m) => { if (!c) { console.error("GAGAL:", m); process.exitCode = 1; throw new Error(m); } console.log("ok  ", m); };
 const req = async (path, init = {}) => {

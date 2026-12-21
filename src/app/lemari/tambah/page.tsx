@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import AddItemForm from "@/components/wardrobe/AddItemForm";
-import AppHeader from "@/components/wardrobe/AppHeader";
 import { getSession } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Tambah baju — WhatShouldIWear" };
@@ -10,12 +9,7 @@ export const metadata: Metadata = { title: "Tambah baju — WhatShouldIWear" };
 async function Content() {
   const session = await getSession();
   if (!session) redirect("/masuk?next=/lemari/tambah");
-  return (
-    <>
-      <AppHeader name={session.user.name} />
-      <AddItemForm />
-    </>
-  );
+  return <AddItemForm userName={session.user.name} />;
 }
 
 export default function TambahPage() {

@@ -103,7 +103,7 @@ export default function HowItWorks({ gender, reduced }: { gender: GenderKind; re
         <span className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(180,80,26,0.12),transparent_65%)]" />
       </div>
 
-      <div className="relative mx-auto flex max-w-6xl flex-col gap-14 px-5 py-20 md:min-h-svh md:flex-row md:items-center md:gap-20 md:px-10 md:py-16">
+      <div className="relative mx-auto flex max-w-[1400px] flex-col gap-14 px-5 py-20 md:min-h-svh md:flex-row md:items-center md:gap-20 md:px-10 md:py-16">
         <div className="md:flex-1">
           <div className="flex items-center gap-3">
             <p className="eyebrow text-ink/55">Cara kerja</p>

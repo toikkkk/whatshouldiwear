@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import AppHeader from "@/components/wardrobe/AppHeader";
 import Wardrobe from "@/components/wardrobe/Wardrobe";
 import { getSession } from "@/lib/auth";
 import { listItems } from "@/lib/items";
@@ -13,12 +12,7 @@ async function Content() {
   const session = await getSession();
   if (!session) redirect("/masuk?next=/lemari");
   const items = await listItems(session.user.id);
-  return (
-    <>
-      <AppHeader name={session.user.name} />
-      <Wardrobe initial={items} />
-    </>
-  );
+  return <Wardrobe initial={items} name={session.user.name} />;
 }
 
 export default function LemariPage() {

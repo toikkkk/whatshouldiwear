@@ -21,3 +21,9 @@ export async function deleteItem(userId: string, id: string) {
   const [row] = await getDb().delete(items).where(and(eq(items.id, id), eq(items.userId, userId))).returning({ imageKey: items.imageKey });
   return row?.imageKey ?? null;
 }
+
+/** Kunci foto satu baju, hanya kalau milik user ini. */
+export async function getItemKey(userId: string, id: string) {
+  const [row] = await getDb().select({ imageKey: items.imageKey }).from(items).where(and(eq(items.id, id), eq(items.userId, userId))).limit(1);
+  return row?.imageKey ?? null;
+}

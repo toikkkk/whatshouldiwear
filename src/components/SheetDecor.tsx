@@ -13,9 +13,10 @@ function contour(cx: number, cy: number, r: number, seed: number) {
   const pts = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2;
     const rr = r * (1 + 0.13 * Math.sin(3 * a + seed) + 0.06 * Math.sin(5 * a + seed * 1.7) + 0.04 * Math.cos(2 * a - seed));
-    return [cx + rr * Math.cos(a), cy + rr * Math.sin(a) * 0.82] as const;
+    // dibulatkan: Math.sin/cos server (Node) & browser bisa beda di digit terakhir → hydration mismatch
+    return [Math.round((cx + rr * Math.cos(a)) * 100) / 100, Math.round((cy + rr * Math.sin(a) * 0.82) * 100) / 100] as const;
   });
-  const mid = (p: readonly [number, number], q: readonly [number, number]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  const mid = (p: readonly [number, number], q: readonly [number, number]) => [Math.round((p[0] + q[0]) * 50) / 100, Math.round((p[1] + q[1]) * 50) / 100];
   let d = `M${mid(pts[n - 1], pts[0]).join(",")}`;
   for (let i = 0; i < n; i++) d += ` Q${pts[i].join(",")} ${mid(pts[i], pts[(i + 1) % n]).join(",")}`;
   return d + "Z";

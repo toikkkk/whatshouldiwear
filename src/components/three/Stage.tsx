@@ -6,15 +6,13 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import gsap from "gsap";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import PHOTOS from "@/lib/outfit-photos.json";
+import { SAMPLE_IDS, samplePhoto, type StagePhoto } from "@/lib/stage-photo";
 import { THEMES, type WeatherKind } from "@/lib/weather";
 import Scenery from "./Scenery";
 import WeatherFx from "./WeatherFx";
 
-export type PhotoId = keyof typeof PHOTOS;
 const FLOOR = -2.2;
 const PHOTO_H = 4.6; // tinggi foto bila siluet memenuhi bingkai asli
-const url = (id: string) => [`/outfits/${id}.webp`, `/outfits/${id}-depth.png`];
 
 
 const setupPhoto = (t: THREE.Texture | THREE.Texture[]) => {
@@ -23,11 +21,11 @@ const setupPhoto = (t: THREE.Texture | THREE.Texture[]) => {
   map.anisotropy = 8;
 };
 
-function PhotoOutfit({ id, onReady }: { id: PhotoId; onReady: () => void }) {
-  const [map, depth] = useTexture(url(id), setupPhoto);
+function PhotoOutfit({ photo, onReady }: { photo: StagePhoto; onReady: () => void }) {
+  const [map, depth] = useTexture([photo.map, photo.depth], setupPhoto);
   // dipanggil setelah tekstur siap (Suspense selesai) → intro tidak mulai sebelum foto ada
   useEffect(() => onReady(), [onReady]);
-  const { aspect, height } = PHOTOS[id];
+  const { aspect, height } = photo;
   const h = PHOTO_H * height;
   const w = h * aspect;
   return (
@@ -73,11 +71,17 @@ function FloorShadow({ color }: { color: string }) {
 }
 
 // Ganti outfit: kartu foto berbalik ke sisi tipis → tukar foto → berbalik masuk.
-function Swap({ id, reduced }: { id: PhotoId; reduced: boolean }) {
+function Swap({ photo, reduced }: { photo: StagePhoto; reduced: boolean }) {
+  const id = photo.id;
   const outer = useRef<THREE.Group>(null);
   const idle = useRef<THREE.Group>(null);
-  const [shown, setShown] = useState(id);
+  const [shown, setShown] = useState(photo);
   const prev = useRef(id);
+  const latest = useRef(photo);
+  // dideklarasikan sebelum efek tukar foto → selalu terisi foto terbaru saat kartu berbalik
+  useEffect(() => {
+    latest.current = photo;
+  }, [photo]);
   const t = useRef(0);
 
   // intro sekali saja, saat foto pertama selesai dimuat; sebelum itu grup disembunyikan (scale 0)
@@ -103,7 +107,7 @@ function Swap({ id, reduced }: { id: PhotoId; reduced: boolean }) {
       .timeline()
       .to(g.rotation, { y: Math.PI / 2, duration: 0.3 * k, ease: "power2.in" }, 0)
       .to(g.scale, { x: 0.9, y: 0.9, z: 0.9, duration: 0.3 * k, ease: "power2.in" }, 0)
-      .add(() => setShown(id))
+      .add(() => setShown(latest.current))
       .set(g.rotation, { y: -Math.PI / 2 })
       .to(g.rotation, { y: 0, duration: 0.9 * k, ease: "expo.out" })
       .to(g.scale, { x: 1, y: 1, z: 1, duration: 0.9 * k, ease: "elastic.out(1,0.65)" }, "<");
@@ -123,7 +127,7 @@ function Swap({ id, reduced }: { id: PhotoId; reduced: boolean }) {
     <group ref={outer} scale={0.0001}>
       <group ref={idle}>
         <Suspense fallback={null}>
-          <PhotoOutfit id={shown} onReady={onReady} />
+          <PhotoOutfit photo={shown} onReady={onReady} />
         </Suspense>
       </group>
     </group>
@@ -131,13 +135,16 @@ function Swap({ id, reduced }: { id: PhotoId; reduced: boolean }) {
 }
 
 /** opaque: latar bokeh digambar di WebGL dan kanvas tidak transparan (desktop, kanvas memenuhi hero). */
-export default function Stage({ id, weather, reduced, active, opaque }: { id: PhotoId; weather: WeatherKind; reduced: boolean; active: boolean; opaque: boolean }) {
+export default function Stage({ photo, weather, reduced, active, opaque }: { photo: StagePhoto; weather: WeatherKind; reduced: boolean; active: boolean; opaque: boolean }) {
   // foto outfit lain dimuat belakangan supaya decode gambar tidak mengganggu animasi pembuka
   // desktop: kanvas memenuhi hero → DPR 1 (foto 1400px tetap tajam); HP: kanvas kecil → boleh lebih tajam
   const base = opaque ? 1 : 1.5;
   const [dpr, setDpr] = useState(base);
   useEffect(() => {
-    const t = setTimeout(() => Object.keys(PHOTOS).forEach((p) => useTexture.preload(url(p))), 2500);
+    const t = setTimeout(() => SAMPLE_IDS.forEach((p) => {
+      const s = samplePhoto(p);
+      useTexture.preload([s.map, s.depth]);
+    }), 2500);
     return () => clearTimeout(t);
   }, []);
   const theme = THEMES[weather];
@@ -147,7 +154,7 @@ export default function Stage({ id, weather, reduced, active, opaque }: { id: Ph
       // dan render berhenti saat hero tertutup lembar konten
       dpr={dpr}
       frameloop={active ? "always" : "never"}
-      camera={{ position: [0, 0.2, 11.2], fov: 32 }}
+      camera={{ position: [0, 0.2, opaque ? 11.2 : 9.4], fov: 32 }}
       // three.js selalu meminta konteks ber-alpha → buat konteks sendiri agar kanvas desktop benar-benar opak
       // (browser tidak perlu memadukan kanvas dengan lapisan di bawahnya setiap frame)
       gl={(defaults) =>
@@ -180,7 +187,7 @@ export default function Stage({ id, weather, reduced, active, opaque }: { id: Ph
       <WeatherFx key={weather} kind={weather} reduced={reduced} />
       <group position={[0, 0.12, 0]}>
         <PresentationControls snap speed={1.4} polar={[-0.12, 0.15]} azimuth={[-0.5, 0.5]}>
-          <Swap id={id} reduced={reduced} />
+          <Swap photo={photo} reduced={reduced} />
         </PresentationControls>
         <FloorShadow color={theme.deep} />
       </group>

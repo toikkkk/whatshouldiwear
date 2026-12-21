@@ -91,3 +91,44 @@ export function parseItem(raw: unknown): { ok: true; item: ItemInput } | { ok: f
     item: { name: name || d.label, type, material, thickness, sleeve, formality: [...new Set(formality)], waterproof: r.waterproof === true },
   };
 }
+
+// ---------- Saran outfit dari lemari user ----------
+// Cuaca & acara ditulis ulang di sini (bukan impor dari weather.ts) agar file ini tetap bisa dicek langsung dengan node.
+export type Season = "kemarau" | "hujan" | "sejuk";
+
+export type PickItem = { id: string; name: string; type: string; category: string; warmth: number | null; waterproof: boolean; formality: string[] };
+export type PickedOutfit<T extends PickItem> = { outer: T | null; top: T | null; bottom: T; shoes: T | null; variants: number };
+
+const TARGET_WARMTH: Record<Season, number> = { kemarau: 1.5, hujan: 3, sejuk: 4.2 };
+
+/** Skor kecocokan satu baju (makin besar makin cocok); acara yang tidak cocok tetap boleh tapi dihukum berat. */
+function fit(it: PickItem, season: Season, event: Formality) {
+  let s = it.formality.includes(event) ? 0 : -6;
+  if (it.warmth !== null) s -= Math.abs(it.warmth - TARGET_WARMTH[season]);
+  if (season === "hujan" && it.waterproof) s += 3;
+  if (season === "kemarau" && it.type === "hoodie") s -= 2;
+  if (season !== "hujan" && it.type === "sepatu-bot") s -= 2; // bot karet hanya masuk akal saat hujan
+  return s;
+}
+
+const rank = <T extends PickItem>(list: T[], season: Season, event: Formality) =>
+  list.map((it) => ({ it, s: fit(it, season, event) })).sort((a, b) => b.s - a.s || a.it.id.localeCompare(b.it.id)).map((x) => x.it);
+
+/**
+ * Susun outfit dari lemari: atasan/luaran + bawahan (+ alas kaki). `variant` memutar kombinasi terbaik berikutnya.
+ * Mengembalikan null kalau lemari belum punya bagian atas dan bawahan.
+ */
+export function pickOutfit<T extends PickItem>(items: T[], season: Season, event: Formality, variant = 0): PickedOutfit<T> | null {
+  const by = (c: Category) => rank(items.filter((i) => i.category === c), season, event).slice(0, 4);
+  const tops = by("atasan");
+  const bottoms = by("bawahan");
+  const shoes = by("alas-kaki");
+  // luaran: wajib dipertimbangkan saat hujan/sejuk; saat kemarau hanya blazer untuk acara formal
+  const outers = by("luaran").filter((o) => season !== "kemarau" || (event === "formal" && o.type === "blazer"));
+  if (!bottoms.length || !(tops.length || outers.length)) return null;
+
+  const variants = Math.max(tops.length, bottoms.length, outers.length, 1);
+  const at = <X>(list: X[], k: number) => (list.length ? list[k % list.length] : null);
+  const outer = season === "kemarau" && event !== "formal" ? null : at(outers, variant);
+  return { outer, top: at(tops, variant), bottom: at(bottoms, variant)!, shoes: at(shoes, variant), variants };
+}
